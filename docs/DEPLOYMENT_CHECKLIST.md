@@ -1,0 +1,16 @@
+# FinPairly pre-launch checklist
+- [ ] Confirm control of finpairly.com; configure custom domain only after staging passes. Point DNS to the host's provided records; preserve unrelated email records.
+- [ ] Back up existing v2/v3 JSON and database.
+- [ ] Apply 001/002 if needed, then 003 to test project. Confirm record counts, membership and original totals preserved; review invalid legacy rows using the migration query, and validate the constraint after repair.
+- [ ] Test account opening dates, negative opening cash, linked transfers, debt principal and interest separation, and account/debt deletion protection.
+- [ ] Configure secure HTTPS, verified email registration, email provider, anonymous sign-in disabled, and exact production/staging redirect URLs.
+- [ ] Configure publishable/legacy anon keys only; do not use privileged service keys.
+- [ ] First partner creates household, invites second verified account, or existing members sign in.
+- [ ] From two browsers confirm create/edit/delete and sync; test unrelated household isolation via API, RLS and Realtime.
+- [ ] Verify invitation expiry, email binding, duplicate use and denial for already assigned accounts.
+- [ ] Test password-reset and email confirmation redirect on the actual domain.
+- [ ] Test previous backup import against a copy; reconcile balances, monthly expense totals, annual totals and savings.
+- [ ] Test CSV and JSON export, backup restoration, provider backup policy and rollbacks.
+- [ ] Test recurring preview, pause/end, duplicate handling and budget copy.
+- [ ] Configure monitoring; review dependency updates, rate limits, existing custom policies, privacy, access rights, accessibility and hosted security/load tests before public launch.
+- [ ] Confirm launch after two-partner acceptance. Keep the previous release and backups.
