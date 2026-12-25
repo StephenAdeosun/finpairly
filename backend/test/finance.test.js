@@ -10,6 +10,14 @@ test('legacy 2027 budgets remain editable without duplicate monthly keys',()=>{a
 test('CSV escapes quotes and formula-like descriptions',()=>{const s=csvRows([{...tx('1','2027-01-01','Expense',120),desc:'=1+1 "quote"'}]);assert(s.includes("'=1+1 \"\"quote\"\""));assert(s.includes('"1.20"'))});
 
 import {accountBalance,debtBalance,checkLinks,mergeItems,signedPence} from '../../shared/finance.js';
+import {invitationCodeFromUrl,invitationRedirectUrl} from '../../frontend/src/invitation-url.js';
+test('invitation callback keeps a valid token in the URL path',()=>{
+ const token='aabbccdd-1122-3344-5566-778899aabbcc';
+ const redirect=invitationRedirectUrl(token,'https://finpairly.com');
+ assert.equal(redirect,'https://finpairly.com/invite/'+token);
+ assert.equal(invitationCodeFromUrl(new URL(redirect)),token);
+ assert.equal(invitationCodeFromUrl(new URL('https://finpairly.com/invite/not-a-token')),'');
+});
 test('account balance tracks linked income, spending, savings and internal transfers without double counting',()=>{
  const a={id:'a',date:'2027-01-01',opening:10000},b={id:'b',date:'2027-01-01',opening:500};
  const entries=[{...tx('i','2027-01-01','Income',20000),account:'a'},{...tx('e','2027-01-02','Expense',4000),account:'a'},{...tx('s','2027-01-03','Savings',3000),account:'a',destination:'b'},{...tx('x','2026-12-31','Income',500),account:'a'},{...tx('y','2027-02-01','Expense',1000),account:'a'}];
