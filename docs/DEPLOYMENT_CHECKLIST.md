@@ -4,7 +4,7 @@
 - [ ] Apply 001–005 to a fresh test project, or apply any missing migrations to an existing project. Confirm record counts, membership and original totals preserved; note that 005 invalidates pending link-based invitations, which must be resent as codes.
 - [ ] Test account opening dates, negative opening cash, linked transfers, debt principal and interest separation, and account/debt deletion protection.
 - [ ] Configure secure HTTPS, verified email registration, and anonymous sign-in disabled. Household codes do not use an authentication redirect callback.
-- [ ] Configure Resend with a verified sender, backend API key, and public app URL. Verify the email contains a code, resend invalidates the previous code, and delivery errors are visible.
+- [ ] Configure backend SMTP settings, a verified sender, and public app URL. If Supabase Auth uses custom SMTP, reuse that provider's SMTP settings. Verify the email contains a code, resend invalidates the previous code, and delivery errors are visible.
 - [ ] Verify new and existing users can sign in/register, enter the emailed code, review the household, confirm joining, and return to the dashboard. Verify account verification remains a separate Supabase email.
 - [ ] Configure publishable/legacy anon keys only; do not use privileged service keys.
 - [ ] First partner creates household, invites second verified account, or existing members sign in.
