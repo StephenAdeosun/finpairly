@@ -3,15 +3,16 @@ import helmet from 'helmet';
 import cors from 'cors';
 import {rateLimit} from 'express-rate-limit';
 import {createClient} from '@supabase/supabase-js';
-import nodemailer from 'nodemailer';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {existsSync} from 'node:fs';
 import {generateInvitationCode,hashInvitationCode} from './invitation-codes.js';
 import {validateItem,model,dueEntries,totals,validDate,ITEM_KINDS,checkLinks,mergeItems} from '../../shared/finance.js';
-const {SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, FRONTEND_ORIGIN, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, INVITATION_FROM_EMAIL, PUBLIC_APP_URL, PORT=3001}=process.env;
+const {SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, FRONTEND_ORIGIN, RESEND_API_KEY, INVITATION_FROM_EMAIL, PUBLIC_APP_URL, PORT=3001}=process.env;
 if(SUPABASE_PUBLISHABLE_KEY){let role;try{role=JSON.parse(Buffer.from(SUPABASE_PUBLISHABLE_KEY.split('.')[1],'base64url')).role}catch{}if(SUPABASE_PUBLISHABLE_KEY.startsWith('sb_secret_')||role==='service_role')throw Error('Refusing privileged Supabase key. Use a publishable or legacy anon key.')}
-const app=express();app.disable('x-powered-by');
+const trustProxyHops=Number(process.env.TRUST_PROXY_HOPS||0);
+if(!Number.isInteger(trustProxyHops)||trustProxyHops<0)throw Error('TRUST_PROXY_HOPS must be a non-negative integer.');
+const app=express();app.set('trust proxy',trustProxyHops);app.disable('x-powered-by');
 app.use(helmet({contentSecurityPolicy:{directives:{connectSrc:["'self'",...(SUPABASE_URL?[SUPABASE_URL,SUPABASE_URL.replace('https:','wss:')]:[])],imgSrc:["'self'","data:"],styleSrc:["'self'","'unsafe-inline'"]}}}));
 if(FRONTEND_ORIGIN)app.use(cors({origin:FRONTEND_ORIGIN}));
 app.use(express.json({limit:'2mb'}));
@@ -23,43 +24,35 @@ app.get('/api/health',(_req,res)=>res.json({ok:true,configured:!!(SUPABASE_URL&&
 const fail=(status,message,expose=false)=>Object.assign(Error(message),{status,expose});
 const check=(r)=>{if(r.error)throw fail(400,r.error.message);return r.data};
 function invitationEmailConfig(){
- if(!SMTP_HOST||!SMTP_PORT||!SMTP_USER||!SMTP_PASS||!INVITATION_FROM_EMAIL||!PUBLIC_APP_URL)throw fail(503,'Invitation email is not configured. Set SMTP host, port, username, password, sender address, and public app URL.');
- const port=Number(SMTP_PORT);
- if(!Number.isInteger(port)||port<1||port>65535)throw fail(503,'SMTP_PORT must be a valid port number.');
+ if(!RESEND_API_KEY||!INVITATION_FROM_EMAIL||!PUBLIC_APP_URL)throw fail(503,'Invitation email is not configured. Set the Resend API key, sender address, and public app URL.');
  let appUrl;
  try{appUrl=new URL(PUBLIC_APP_URL)}catch{throw fail(503,'PUBLIC_APP_URL must be a valid HTTPS URL.')}
  if(appUrl.protocol!=='https:'&&!(appUrl.protocol==='http:'&&appUrl.hostname==='localhost'))throw fail(503,'PUBLIC_APP_URL must use HTTPS except for localhost development.');
- return {
-  origin:appUrl.origin,
-  transport:nodemailer.createTransport({
-   host:SMTP_HOST,
-   port,
-   secure:port===465,
-   requireTLS:port!==465,
-   auth:{user:SMTP_USER,pass:SMTP_PASS},
-   connectionTimeout:10000,
-   greetingTimeout:10000,
-   socketTimeout:10000
-  })
- };
+ return {origin:appUrl.origin};
 }
-async function sendInvitationCodeEmail(email,code,{origin,transport}){
+async function sendInvitationCodeEmail(email,code,{origin}){
  const message='Your FinPairly household invitation code is '+code+'. Sign in or create a FinPairly account with this email address, then choose Join household and enter the code. It expires in 48 hours and works once. Sending a new invitation invalidates this code.';
+ let response;
  try{
-  await transport.sendMail({
-   from:INVITATION_FROM_EMAIL,
-   to:email,
-   subject:'Your FinPairly household invitation code',
-   text:message+'\n\nOpen FinPairly: '+origin,
-   html:'<p>Your FinPairly household invitation code is:</p><p style="font-size:24px;font-weight:bold;letter-spacing:3px">'+code+'</p><p>Sign in or create a FinPairly account with this email address, then choose <strong>Join household</strong> and enter the code.</p><p>This code expires in 48 hours and works once. Sending a new invitation invalidates this code.</p><p><a href="'+origin+'">Open FinPairly</a></p>'
+  response=await fetch('https://api.resend.com/emails',{
+   method:'POST',
+   headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},
+   signal:AbortSignal.timeout(10000),
+   body:JSON.stringify({
+    from:INVITATION_FROM_EMAIL,
+    to:[email],
+    subject:'Your FinPairly household invitation code',
+    text:message+'\n\nOpen FinPairly: '+origin,
+    html:'<p>Your FinPairly household invitation code is:</p><p style="font-size:24px;font-weight:bold;letter-spacing:3px">'+code+'</p><p>Sign in or create a FinPairly account with this email address, then choose <strong>Join household</strong> and enter the code.</p><p>This code expires in 48 hours and works once. Sending a new invitation invalidates this code.</p><p><a href="'+origin+'">Open FinPairly</a></p>'
+   })
   });
  }catch(error){
-  console.error('Invitation SMTP delivery failed:',{
-   code:error.code,
-   command:error.command,
-   responseCode:error.responseCode
-  });
-  throw Error('The invitation email could not be sent through SMTP. Check the SMTP settings and sender address, then try again.');
+  console.error('Resend invitation request failed:',{code:error.code||error.name});
+  throw Error('The invitation email provider could not be reached. Please try again.');
+ }
+ if(!response.ok){
+  console.error('Resend rejected invitation email:',{status:response.status});
+  throw Error('Resend rejected the invitation email. Check the API key, verified sender, and recipient, then try again.');
  }
 }
 app.use('/api',async(req,res,next)=>{
