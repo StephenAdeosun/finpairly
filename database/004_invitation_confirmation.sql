@@ -7,6 +7,7 @@ declare
  actual_email text;
  invite record;
  member_household uuid;
+ has_password boolean;
 begin
  select lower(email) into actual_email
  from auth.users
@@ -24,10 +25,12 @@ begin
  if not found then raise exception 'Invitation is invalid, expired, used, or belongs to a different email'; end if;
 
  select household into member_household from public.finance_members where user_id=uid;
+ select coalesce(encrypted_password,'')<>'' into has_password from auth.users where id=uid;
  return jsonb_build_object(
   'householdName',invite.household_name,
   'email',invite.email,
   'expiresAt',invite.expires_at,
+  'passwordRequired',not coalesce(has_password,false),
   'alreadyMember',coalesce(member_household=invite.household,false),
   'assignedElsewhere',coalesce(member_household<>invite.household,false)
  );

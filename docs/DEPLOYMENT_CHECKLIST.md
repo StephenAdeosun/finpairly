@@ -4,7 +4,7 @@
 - [ ] Apply 001–004 to a fresh test project, or apply any missing migrations to an existing project. Confirm record counts, membership and original totals preserved; review invalid legacy rows using the migration query, and validate the constraint after repair.
 - [ ] Test account opening dates, negative opening cash, linked transfers, debt principal and interest separation, and account/debt deletion protection.
 - [ ] Configure secure HTTPS, verified email registration, anonymous sign-in disabled, and allow the exact callback URL `https://finpairly.com/?invite=*` (plus the equivalent staging/local URLs).
-- [ ] Configure Supabase Auth email delivery and a Magic Link template using `{{ .ConfirmationURL }}`; verify new and existing invitees can sign in, review the household, confirm joining, and return to the dashboard without a forced password reset.
+- [ ] Configure Supabase Auth email delivery and a Magic Link template using `{{ .ConfirmationURL }}`; verify magic-link-only invitees set an initial password, existing password users join without changing theirs, and both can review and confirm joining.
 - [ ] Configure publishable/legacy anon keys only; do not use privileged service keys.
 - [ ] First partner creates household, invites second verified account, or existing members sign in.
 - [ ] From two browsers confirm create/edit/delete and sync; test unrelated household isolation via API, RLS and Realtime.

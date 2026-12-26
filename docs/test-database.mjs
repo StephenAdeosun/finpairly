@@ -1,10 +1,10 @@
 import {PGlite} from '@electric-sql/pglite';import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
 const db=new PGlite();const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222222222',C='33333333-3333-4333-8333-333333333333';
 await db.exec(`create role authenticated; create role anon; create schema auth; grant usage on schema auth to authenticated,anon;
-create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,is_anonymous boolean default false);
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,is_anonymous boolean default false,encrypted_password text not null default '');
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create publication supabase_realtime;
-insert into auth.users values ('${A}','a@example.test',now(),false),('${B}','b@example.test',now(),false),('${C}','c@example.test',now(),false);`);
+insert into auth.users(id,email,email_confirmed_at,is_anonymous,encrypted_password) values ('${A}','a@example.test',now(),false,'hashed'),('${B}','b@example.test',now(),false,''),('${C}','c@example.test',now(),false,'');`);
 await db.exec(readFileSync('database/001_base.sql','utf8'));
 await db.exec(readFileSync('database/002_households.sql','utf8'));
 async function use(id){await db.exec('reset role; set role authenticated;');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id])}
@@ -20,12 +20,13 @@ await use(C);await assert.rejects(db.query("select finance_invitation_details($1
 assert.equal((await db.query('select * from finance_items')).rows.length,0);await assert.rejects(db.query("insert into finance_items values($1,'tx','bad','{}')",[h1]));
 assert.equal((await db.query("delete from finance_items where household=$1 returning *",[h1])).rows.length,0);
 await use(A);const codeForC=(await db.query("select finance_invite('c@example.test') as code")).rows[0].code;
-await use(C);const assignedElsewhere=(await db.query("select finance_invitation_details($1) as details",[codeForC])).rows[0].details;assert.equal(assignedElsewhere.assignedElsewhere,true);assert.equal(assignedElsewhere.alreadyMember,false);await assert.rejects(db.query("select finance_join($1)",[codeForC]));
-await use(B);const invitation=(await db.query("select finance_invitation_details($1) as details",[code])).rows[0].details;assert.equal(invitation.householdName,'House A');assert.equal(invitation.email,'b@example.test');assert.equal(invitation.alreadyMember,false);assert.equal(invitation.assignedElsewhere,false);assert.equal((await db.query("select finance_join($1) as id",[code])).rows[0].id,h1);assert.equal((await db.query('select * from finance_items')).rows.length,1);
+await use(C);const assignedElsewhere=(await db.query("select finance_invitation_details($1) as details",[codeForC])).rows[0].details;assert.equal(assignedElsewhere.assignedElsewhere,true);assert.equal(assignedElsewhere.alreadyMember,false);assert.equal(assignedElsewhere.passwordRequired,true);await assert.rejects(db.query("select finance_join($1)",[codeForC]));
+await use(B);const invitation=(await db.query("select finance_invitation_details($1) as details",[code])).rows[0].details;assert.equal(invitation.householdName,'House A');assert.equal(invitation.email,'b@example.test');assert.equal(invitation.passwordRequired,true);assert.equal(invitation.alreadyMember,false);assert.equal(invitation.assignedElsewhere,false);assert.equal((await db.query("select finance_join($1) as id",[code])).rows[0].id,h1);assert.equal((await db.query('select * from finance_items')).rows.length,1);
 await db.query("update finance_items set value=jsonb_set(value,'{amount}','600'::jsonb) where household=$1",[h1]);assert.equal((await db.query('select * from finance_audit')).rows.length,2);
 await assert.rejects(db.query("select finance_invitation_details($1)",[code]));await assert.rejects(db.query("select finance_join($1)",[code]));await use(C);assert.equal((await db.query('select * from finance_audit')).rows.length,0);
+await db.exec('reset role;');await db.query("update auth.users set encrypted_password='hashed' where id=$1",[B]);
 await use(A);const duplicateCode=(await db.query("select finance_invite('b@example.test') as code")).rows[0].code;
-await use(B);const alreadyMember=(await db.query("select finance_invitation_details($1) as details",[duplicateCode])).rows[0].details;assert.equal(alreadyMember.alreadyMember,true);assert.equal(alreadyMember.assignedElsewhere,false);await assert.rejects(db.query("select finance_join($1)",[duplicateCode]));
+await use(B);const alreadyMember=(await db.query("select finance_invitation_details($1) as details",[duplicateCode])).rows[0].details;assert.equal(alreadyMember.alreadyMember,true);assert.equal(alreadyMember.assignedElsewhere,false);assert.equal(alreadyMember.passwordRequired,false);await assert.rejects(db.query("select finance_join($1)",[duplicateCode]));
 await use(B);
 const acc=id=>JSON.stringify({id,name:id,type:'Current account',date:'2027-01-01',opening:1000});
 const transfer=JSON.stringify({id:'tr',from:'a',to:'b',date:'2027-01-02',amount:300,desc:''});
