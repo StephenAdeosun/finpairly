@@ -8,5 +8,7 @@ export function invitationCodeFromUrl(url){
 
 export function invitationRedirectUrl(token,origin){
  if(!TOKEN_PATTERN.test(token))throw Error('Invalid invitation token.');
- return new URL('/invite/'+encodeURIComponent(token),origin).href;
+ const url=new URL('/',origin);
+ url.searchParams.set('invite',token);
+ return url.href;
 }

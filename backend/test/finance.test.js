@@ -11,11 +11,13 @@ test('CSV escapes quotes and formula-like descriptions',()=>{const s=csvRows([{.
 
 import {accountBalance,debtBalance,checkLinks,mergeItems,signedPence} from '../../shared/finance.js';
 import {invitationCodeFromUrl,invitationRedirectUrl} from '../../frontend/src/invitation-url.js';
-test('invitation callback keeps a valid token in the URL path',()=>{
+test('invitation callback keeps a valid token in the configured query URL',()=>{
  const token='aabbccdd-1122-3344-5566-778899aabbcc';
  const redirect=invitationRedirectUrl(token,'https://finpairly.com');
- assert.equal(redirect,'https://finpairly.com/invite/'+token);
+ assert.equal(redirect,'https://finpairly.com/?invite='+token);
  assert.equal(invitationCodeFromUrl(new URL(redirect)),token);
+ assert.equal(invitationCodeFromUrl(new URL('https://finpairly.com/?invite=not-a-token')),'');
+ assert.equal(invitationCodeFromUrl(new URL('https://finpairly.com/invite/'+token)),token);
  assert.equal(invitationCodeFromUrl(new URL('https://finpairly.com/invite/not-a-token')),'');
 });
 test('account balance tracks linked income, spending, savings and internal transfers without double counting',()=>{
