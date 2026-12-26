@@ -12,3 +12,7 @@
 @media(max-height:820px) and (min-width:801px){.sidebar{gap:13px;padding-top:16px;padding-bottom:16px}.sidebar nav button{padding-block:8px}.side-bottom{padding-top:8px}}
 .transfer-table{min-width:530px}.table-tools{flex-wrap:wrap}.table-tools .search{min-width:180px}.table-tools select{max-width:180px}.account-total{overflow-wrap:anywhere}.budget-card .big{overflow-wrap:anywhere}
 @media(max-width:600px){.table-tools .search{max-width:none;min-width:100%;flex:1 1 100%}.table-tools select{max-width:none;flex:1 1 42%;width:42%}}
+.invitation-link{display:flex;align-items:end;gap:10px;margin:12px 0 6px}.invitation-link label{flex:1;min-width:0}.invitation-link input{font-size:12px}.invitation-link button{height:43px;flex:none}
+@media(max-width:480px){.invitation-link{align-items:stretch;flex-direction:column}.invitation-link button{width:100%}}
+.invite-confirm{display:grid;gap:14px}.invite-confirm h1{font-size:25px}.invite-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+@media(max-width:480px){.invite-actions button{flex:1}}
