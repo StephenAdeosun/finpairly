@@ -88,6 +88,10 @@ app.post('/api/invitations',invitationEmailLimit,async(req,res)=>{
  }
  res.json({sent:true});
 });
+app.get('/api/invitations/status',async(req,res)=>{
+ requireHousehold(req);
+ res.json(check(await req.db.rpc('finance_household_access_list')));
+});
 app.post('/api/invitations/preview',invitationCodeLimit,async(req,res)=>{
  let codeHash;
  try{codeHash=hashInvitationCode(req.body?.code)}catch(error){throw fail(400,error.message)}
